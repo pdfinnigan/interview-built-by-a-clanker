@@ -179,3 +179,37 @@ describe("DELETE /cart/:itemId", () => {
     assert.equal((await remove(user, "cart-does-not-exist")).statusCode, 404);
   });
 });
+
+describe("cart quantity limit", () => {
+  test("a single add over the limit → 400", async () => {
+    const user = await registerUser(app);
+    const res = await add(user, { personaId: "p-001", quantity: 100 });
+    assert.equal(res.statusCode, 400);
+    assert.equal((await getCart(user)).items.length, 0);
+  });
+
+  test("exactly the limit is accepted", async () => {
+    const user = await registerUser(app);
+    const res = await add(user, { personaId: "p-001", quantity: 99 });
+    assert.equal(res.statusCode, 200);
+    assert.equal((res.json() as Cart).items[0].quantity, 99);
+  });
+
+  test("repeated adds can't push a line past the limit; the cart is unchanged", async () => {
+    const user = await registerUser(app);
+    assert.equal((await add(user, { personaId: "p-001", quantity: 98 })).statusCode, 200);
+    const over = await add(user, { personaId: "p-001", quantity: 2 });
+    assert.equal(over.statusCode, 400);
+    assert.match(over.json().error, /at most 99/);
+    assert.equal((await getCart(user)).items[0].quantity, 98);
+    assert.equal((await add(user, { personaId: "p-001", quantity: 1 })).statusCode, 200);
+  });
+
+  test("updating a line over the limit → 400", async () => {
+    const user = await registerUser(app);
+    const cart: Cart = (await add(user, { personaId: "p-001" })).json();
+    const res = await update(user, cart.items[0].id, { quantity: 100 });
+    assert.equal(res.statusCode, 400);
+    assert.equal((await getCart(user)).items[0].quantity, 1);
+  });
+});

@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import { randomBytes } from "node:crypto";
 import jwt from "@fastify/jwt";
 import { personaRoutes } from "./routes/personas.js";
 import { authRoutes } from "./routes/auth.js";
@@ -15,7 +16,12 @@ export async function buildApp({ logger = true }: { logger?: boolean } = {}) {
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   });
-  await app.register(jwt, { secret: "agentic-personas-dev-secret" });
+  await app.register(jwt, {
+    // Users live in memory, so tokens must not outlive the process: without
+    // JWT_SECRET set, a fresh secret per start invalidates every old token.
+    secret: process.env.JWT_SECRET ?? randomBytes(32).toString("hex"),
+    sign: { expiresIn: "7d" },
+  });
 
   await app.register(personaRoutes);
   await app.register(authRoutes);

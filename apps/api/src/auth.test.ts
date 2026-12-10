@@ -166,6 +166,8 @@ describe("register", () => {
     ["invalid email", { email: "not-an-email" }],
     ["password under 6 chars", { password: "12345" }],
     ["missing password", { password: undefined }],
+    ["whitespace-only password", { password: "      " }],
+    ["password over 128 chars", { password: "a".repeat(129) }],
   ] as const) {
     test(`${label} → 400 and no account is created`, async () => {
       const input = { ...valid(), ...override };
@@ -183,6 +185,23 @@ describe("register", () => {
   test("boundary lengths are accepted (3-char username, 6-char password)", async () => {
     const res = await registerWith({ ...valid(), username: "abc", password: "123456" });
     assert.equal(res.statusCode, 201);
+  });
+
+  test("passwords with surrounding spaces are kept exactly, not trimmed", async () => {
+    const input = { ...valid(), password: "  secret  " };
+    assert.equal((await registerWith(input)).statusCode, 201);
+    const trimmed = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      payload: { email: input.email, password: "secret" },
+    });
+    assert.equal(trimmed.statusCode, 401);
+    const exact = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      payload: { email: input.email, password: input.password },
+    });
+    assert.equal(exact.statusCode, 200);
   });
 });
 
@@ -292,5 +311,79 @@ describe("users can only touch their own data", () => {
 
     const bobFavs = await app.inject({ method: "GET", url: "/favorites", headers: bearer(bob.token) });
     assert.deepEqual(bobFavs.json().favorites, []);
+  });
+});
+
+describe("password storage", () => {
+  test("stores a salted scrypt hash, never the password or a shared hash", async () => {
+    const { db } = await import("./db.js");
+    const a = await register("hasher1", "same-password");
+    const b = await register("hasher2", "same-password");
+    const hashA = db.users.getByEmail(a.email)!.passwordHash;
+    const hashB = db.users.getByEmail(b.email)!.passwordHash;
+    assert.match(hashA, /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+    assert.ok(!hashA.includes("same-password"));
+    assert.notEqual(hashA, hashB, "same password must hash differently per user");
+  });
+});
+
+describe("emails are case-insensitive", () => {
+  test("registering the same email in different case → 409", async () => {
+    const email = `Mixed${++emailCounter}@Example.com`;
+    const first = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: { username: "mixed", email, password: "secret1" },
+    });
+    assert.equal(first.statusCode, 201);
+    assert.equal(first.json().user.email, email.toLowerCase());
+    const dup = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: { username: "mixed2", email: ` ${email.toUpperCase()} `, password: "secret1" },
+    });
+    assert.equal(dup.statusCode, 409);
+  });
+
+  test("login works regardless of email case", async () => {
+    const { email, password } = await register("caselogin");
+    const res = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      payload: { email: email.toUpperCase(), password },
+    });
+    assert.equal(res.statusCode, 200);
+  });
+});
+
+describe("tokens", () => {
+  test("user ids are random UUIDs, not a reusable counter", async () => {
+    const { user } = await register("uuid");
+    assert.match(user.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  test("tokens expire", async () => {
+    const { token } = await register("expiry");
+    const { exp, iat } = app.jwt.decode<{ exp: number; iat: number }>(token)!;
+    assert.equal(exp - iat, 7 * 24 * 60 * 60);
+  });
+
+  test("a validly signed token for a user that doesn't exist → 401", async () => {
+    const ghost = app.jwt.sign({ id: "no-such-user", email: "ghost@example.com" });
+    for (const url of ["/auth/me", "/cart", "/favorites"]) {
+      const res = await app.inject({ method: "GET", url, headers: bearer(ghost) });
+      assert.equal(res.statusCode, 401, url);
+    }
+  });
+
+  test("a token from another app instance (i.e. before a restart) → 401", async () => {
+    const { token } = await register("restart");
+    const restarted = await buildApp({ logger: false });
+    try {
+      const res = await restarted.inject({ method: "GET", url: "/auth/me", headers: bearer(token) });
+      assert.equal(res.statusCode, 401);
+    } finally {
+      await restarted.close();
+    }
   });
 });
