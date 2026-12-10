@@ -1,29 +1,35 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "~/lib/api";
-import type { Persona } from "@acme/shared";
+import { personaFilterSchema, personaSchema, type PersonaFilter } from "@acme/shared";
 import { PersonaCard } from "~/components/PersonaCard";
 import { SearchBar } from "~/components/SearchBar";
 import { FilterPanel } from "~/components/FilterPanel";
 
-interface SearchParams {
-  q?: string;
-  specialty?: string;
-  tier?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  sort?: string;
+const filterFields = personaFilterSchema.innerType().shape;
+
+/**
+ * Validates URL search params with the same schema the API uses. Each param is
+ * checked on its own so one bad value (e.g. a stale bookmark) is dropped
+ * without discarding the rest; an inverted price range drops maxPrice.
+ *
+ * Every key is returned, even when undefined: the router merges this result
+ * over the raw params, so an omitted key would let the invalid value through.
+ */
+export function validateSearch(search: Record<string, unknown>): PersonaFilter {
+  const fields: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(filterFields)) {
+    // The router JSON-parses params, so "?q=123" arrives as a number.
+    const raw = typeof search[key] === "number" ? String(search[key]) : search[key];
+    const parsed = schema.safeParse(raw === "" ? undefined : raw);
+    fields[key] = parsed.success ? parsed.data : undefined;
+  }
+  if (!personaFilterSchema.safeParse(fields).success) fields.maxPrice = undefined;
+  return fields as PersonaFilter;
 }
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): SearchParams => ({
-    q: (search.q as string) || undefined,
-    specialty: (search.specialty as string) || undefined,
-    tier: (search.tier as string) || undefined,
-    minPrice: search.minPrice ? Number(search.minPrice) : undefined,
-    maxPrice: search.maxPrice ? Number(search.maxPrice) : undefined,
-    sort: (search.sort as string) || undefined,
-  }),
+  validateSearch,
   component: BrowsePage,
 });
 
@@ -35,24 +41,23 @@ function BrowsePage() {
   if (search.q) queryString.set("q", search.q);
   if (search.specialty) queryString.set("specialty", search.specialty);
   if (search.tier) queryString.set("tier", search.tier);
-  if (search.minPrice) queryString.set("minPrice", String(search.minPrice));
-  if (search.maxPrice) queryString.set("maxPrice", String(search.maxPrice));
+  if (search.minPrice !== undefined) queryString.set("minPrice", String(search.minPrice));
+  if (search.maxPrice !== undefined) queryString.set("maxPrice", String(search.maxPrice));
   if (search.sort) queryString.set("sort", search.sort);
+  const qs = queryString.toString();
 
   const { data: personas = [], isLoading } = useQuery({
-    queryKey: ["personas"],
-    queryFn: () => {
-      const qs = queryString.toString();
-      return api.get<Persona[]>(`/personas${qs ? `?${qs}` : ""}`);
-    },
+    queryKey: ["personas", qs],
+    queryFn: () => api.get(`/personas${qs ? `?${qs}` : ""}`, personaSchema.array()),
+    placeholderData: keepPreviousData,
   });
 
-  const updateSearch = (updates: Partial<SearchParams>) => {
+  const updateSearch = (updates: Partial<PersonaFilter>) => {
     navigate({
       to: "/",
-      search: (prev: SearchParams) => {
+      search: (prev: PersonaFilter) => {
         const next = { ...prev, ...updates };
-        for (const key of Object.keys(next) as (keyof SearchParams)[]) {
+        for (const key of Object.keys(next) as (keyof PersonaFilter)[]) {
           if (next[key] === undefined || next[key] === "") {
             delete next[key];
           }
@@ -84,9 +89,12 @@ function BrowsePage() {
           specialty={search.specialty}
           tier={search.tier}
           sort={search.sort}
+          minPrice={search.minPrice}
+          maxPrice={search.maxPrice}
           onSpecialtyChange={(specialty) => updateSearch({ specialty })}
           onTierChange={(tier) => updateSearch({ tier })}
           onSortChange={(sort) => updateSearch({ sort })}
+          onPriceChange={(range) => updateSearch(range)}
         />
 
         <div className="flex-1">

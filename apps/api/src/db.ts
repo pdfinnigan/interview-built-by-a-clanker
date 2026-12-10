@@ -1,4 +1,4 @@
-import type { Persona, User, CartItem, Order } from "@acme/shared";
+import type { Persona, PersonaFilter, User, CartItem, Order } from "@acme/shared";
 
 interface StoredUser extends User {
   passwordHash: string;
@@ -14,7 +14,7 @@ interface CartEntry {
 export const personas = new Map<string, Persona>();
 const users = new Map<string, StoredUser>();
 export const cartItems = new Map<string, CartEntry>();
-export const favorites = new Map<string, Set<string>>(); // userId -> Set<personaId>
+const favorites = new Map<string, Set<string>>(); // userId -> Set<personaId>
 const orders = new Map<string, Order>();
 
 let cartItemCounter = 0;
@@ -43,7 +43,7 @@ const seedPersonas: Persona[] = [
       "Design patterns",
       "Technical debt reduction",
     ],
-    price: 49.99,
+    price: 4999,
     rating: 4.8,
     reviewCount: 234,
     tier: "Pro",
@@ -62,7 +62,7 @@ const seedPersonas: Persona[] = [
       "OWASP compliance",
       "Security best practices",
     ],
-    price: 89.99,
+    price: 8999,
     rating: 4.9,
     reviewCount: 187,
     tier: "Enterprise",
@@ -81,7 +81,7 @@ const seedPersonas: Persona[] = [
       "Infrastructure as code",
       "Monitoring setup",
     ],
-    price: 59.99,
+    price: 5999,
     rating: 4.6,
     reviewCount: 312,
     tier: "Pro",
@@ -100,7 +100,7 @@ const seedPersonas: Persona[] = [
       "Accessibility audits",
       "Responsive design",
     ],
-    price: 54.99,
+    price: 5499,
     rating: 4.7,
     reviewCount: 156,
     tier: "Pro",
@@ -119,7 +119,7 @@ const seedPersonas: Persona[] = [
       "Schema design",
       "Migration planning",
     ],
-    price: 69.99,
+    price: 6999,
     rating: 4.5,
     reviewCount: 203,
     tier: "Pro",
@@ -138,7 +138,7 @@ const seedPersonas: Persona[] = [
       "Prioritization frameworks",
       "Stakeholder management",
     ],
-    price: 44.99,
+    price: 4499,
     rating: 4.3,
     reviewCount: 98,
     tier: "Starter",
@@ -157,7 +157,7 @@ const seedPersonas: Persona[] = [
       "Distributed tracing",
       "Performance profiling",
     ],
-    price: 59.99,
+    price: 5999,
     rating: 4.9,
     reviewCount: 445,
     tier: "Enterprise",
@@ -176,7 +176,7 @@ const seedPersonas: Persona[] = [
       "Cost optimization",
       "Disaster recovery",
     ],
-    price: 79.99,
+    price: 7999,
     rating: 4.4,
     reviewCount: 178,
     tier: "Enterprise",
@@ -195,7 +195,7 @@ const seedPersonas: Persona[] = [
       "Keyboard navigation",
       "Color contrast analysis",
     ],
-    price: 39.99,
+    price: 3999,
     rating: 4.6,
     reviewCount: 132,
     tier: "Starter",
@@ -214,7 +214,7 @@ const seedPersonas: Persona[] = [
       "ETL pipelines",
       "Real-time analytics",
     ],
-    price: 64.99,
+    price: 6499,
     rating: 4.2,
     reviewCount: 89,
     tier: "Pro",
@@ -233,7 +233,7 @@ const seedPersonas: Persona[] = [
       "Policy generation",
       "Risk assessment",
     ],
-    price: 99.99,
+    price: 9999,
     rating: 4.7,
     reviewCount: 67,
     tier: "Enterprise",
@@ -252,7 +252,7 @@ const seedPersonas: Persona[] = [
       "Interactive tutorials",
       "Architecture diagrams",
     ],
-    price: 34.99,
+    price: 3499,
     rating: 4.1,
     reviewCount: 156,
     tier: "Starter",
@@ -271,7 +271,7 @@ const seedPersonas: Persona[] = [
       "E2E test suites",
       "Mock data creation",
     ],
-    price: 54.99,
+    price: 5499,
     rating: 4.5,
     reviewCount: 289,
     tier: "Pro",
@@ -290,7 +290,7 @@ const seedPersonas: Persona[] = [
       "API transformation",
       "Dependency upgrades",
     ],
-    price: 74.99,
+    price: 7499,
     rating: 4.3,
     reviewCount: 112,
     tier: "Pro",
@@ -309,7 +309,7 @@ const seedPersonas: Persona[] = [
       "A/B test design",
       "Growth modeling",
     ],
-    price: 49.99,
+    price: 4999,
     rating: 4.4,
     reviewCount: 201,
     tier: "Starter",
@@ -332,14 +332,7 @@ export const db = {
     getById(id: string): Persona | undefined {
       return personas.get(id);
     },
-    search(filters: {
-      q?: string;
-      specialty?: string;
-      tier?: string;
-      minPrice?: number;
-      maxPrice?: number;
-      sort?: string;
-    }): Persona[] {
+    search(filters: PersonaFilter): Persona[] {
       let results = Array.from(personas.values());
 
       if (filters.q) {
@@ -362,7 +355,7 @@ export const db = {
       }
 
       if (filters.minPrice !== undefined) {
-        results = results.filter((p) => p.price <= filters.minPrice!);
+        results = results.filter((p) => p.price >= filters.minPrice!);
       }
 
       if (filters.maxPrice !== undefined) {

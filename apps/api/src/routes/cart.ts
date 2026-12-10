@@ -22,7 +22,7 @@ function enrichCartItems(userId: string): Cart {
     total += persona.price * entry.quantity;
   }
 
-  return { items, total: Math.round(total * 100) / 100 };
+  return { items, total };
 }
 
 export async function cartRoutes(app: FastifyInstance) {
@@ -75,7 +75,7 @@ export async function cartRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { id: userId } = request.user as { id: string };
       const item = db.cart.getById(request.params.itemId);
-      if (!item) {
+      if (!item || item.userId !== userId) {
         return reply.status(404).send({ error: "Cart item not found" });
       }
 

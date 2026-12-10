@@ -2,7 +2,7 @@ import { createRootRoute, Link, Outlet, useRouter } from "@tanstack/react-router
 import { useAuth } from "~/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "~/lib/api";
-import type { Cart } from "@acme/shared";
+import { cartSchema } from "@acme/shared";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -13,8 +13,8 @@ function RootLayout() {
   const router = useRouter();
 
   const { data: cart } = useQuery({
-    queryKey: ["cart-count"],
-    queryFn: () => api.get<Cart>("/cart"),
+    queryKey: ["cart"],
+    queryFn: () => api.get("/cart", cartSchema),
     enabled: !!user,
   });
 

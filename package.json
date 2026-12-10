@@ -6,6 +6,8 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
+    "test:e2e": "pnpm --filter @acme/web test:e2e",
+    "test": "turbo test",
     "clean": "turbo clean"
   },
   "devDependencies": {

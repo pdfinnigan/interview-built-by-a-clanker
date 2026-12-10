@@ -41,13 +41,14 @@ export async function checkoutRoutes(app: FastifyInstance) {
       id: db._nextOrderId(),
       userId,
       items,
-      total: Math.round(total * 100) / 100,
+      total,
       customerName: parsed.data.name,
       customerEmail: parsed.data.email,
       createdAt: new Date().toISOString(),
     };
 
     db.orders.create(order);
+    db.cart.clearForUser(userId);
 
     return reply.status(201).send(order);
   });

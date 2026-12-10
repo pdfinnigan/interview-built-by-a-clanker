@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { queryClient } from "~/lib/queryClient";
-import type { Cart, Order } from "@acme/shared";
+import { cartSchema, formatCents, orderSchema, type Order } from "@acme/shared";
 
 export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
@@ -19,12 +19,12 @@ function CheckoutPage() {
 
   const { data: cart, isLoading } = useQuery({
     queryKey: ["cart"],
-    queryFn: () => api.get<Cart>("/cart"),
+    queryFn: () => api.get("/cart", cartSchema),
     enabled: !!user,
   });
 
   const checkout = useMutation({
-    mutationFn: () => api.post<Order>("/checkout", { name, email }),
+    mutationFn: () => api.post("/checkout", orderSchema, { name, email }),
     onSuccess: (data) => {
       setOrder(data);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -58,7 +58,7 @@ function CheckoutPage() {
           Order ID: <span className="font-mono">{order.id}</span>
         </p>
         <p className="text-gray-600 mb-6">
-          Total: <span className="font-bold">${order.total.toFixed(2)}</span>
+          Total: <span className="font-bold">{formatCents(order.total)}</span>
         </p>
         <p className="text-gray-500 mb-8">
           Your agentic personas are being deployed to your workspace. You'll
@@ -110,14 +110,14 @@ function CheckoutPage() {
                 <span className="text-gray-400">x{item.quantity}</span>
               </span>
               <span className="font-medium">
-                ${(item.persona.price * item.quantity).toFixed(2)}
+                {formatCents(item.persona.price * item.quantity)}
               </span>
             </div>
           ))}
         </div>
         <div className="border-t pt-3 flex justify-between">
           <span className="font-semibold">Total</span>
-          <span className="text-xl font-bold">${cart.total.toFixed(2)}</span>
+          <span className="text-xl font-bold">{formatCents(cart.total)}</span>
         </div>
       </div>
 

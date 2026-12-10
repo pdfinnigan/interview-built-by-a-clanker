@@ -6,8 +6,9 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import type { User, AuthResponse } from "@acme/shared";
+import { userSchema, type User, type AuthResponse } from "@acme/shared";
 import { api, ApiError } from "./api";
+import { queryClient } from "./queryClient";
 
 interface AuthContextType {
   user: User | null;
@@ -33,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     api
-      .get<User>("/auth/me")
+      .get("/auth/me", userSchema)
       .then((u) => {
         setUser(u);
       })
@@ -53,8 +54,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    localStorage.removeItem("auth_token");
     setToken(null);
     setUser(null);
+    queryClient.clear();
   }, []);
 
   return (

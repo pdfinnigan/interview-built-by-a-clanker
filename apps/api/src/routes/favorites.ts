@@ -1,36 +1,29 @@
 import type { FastifyInstance } from "fastify";
-import type { Persona } from "@acme/shared";
-import { db, favorites as favoritesStore, personas as personasStore } from "../db.js";
+import { addFavoriteSchema, type FavoritesResponse, type Persona } from "@acme/shared";
+import { db } from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 
 export async function favoriteRoutes(app: FastifyInstance) {
   app.addHook("preHandler", authenticate);
 
-  app.get("/favorites", async (request) => {
+  app.get("/favorites", async (request): Promise<FavoritesResponse> => {
     const { id: userId } = request.user as { id: string };
-    const userFavs = favoritesStore.get(userId);
-    const result: Persona[] = [];
-
-    if (userFavs) {
-      for (const pid of userFavs) {
-        const persona = personasStore.get(pid);
-        if (persona) result.push(persona);
-      }
-    }
-
-    return { favorites: result };
+    const favorites = db.favorites
+      .getByUserId(userId)
+      .map((id) => db.personas.getById(id))
+      .filter((p): p is Persona => p !== undefined);
+    return { favorites };
   });
 
   app.post("/favorites", async (request, reply) => {
     const { id: userId } = request.user as { id: string };
-    const { personaId } = request.body as { personaId: string };
-
-    if (!personaId) {
-      return reply.status(400).send({ error: "personaId is required" });
+    const parsed = addFavoriteSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
     }
+    const { personaId } = parsed.data;
 
-    const persona = db.personas.getById(personaId);
-    if (!persona) {
+    if (!db.personas.getById(personaId)) {
       return reply.status(404).send({ error: "Persona not found" });
     }
 

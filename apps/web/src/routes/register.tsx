@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, ApiError } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import type { AuthResponse } from "@acme/shared";
+import { authResponseSchema } from "@acme/shared";
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
@@ -23,7 +23,7 @@ function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await api.post<AuthResponse>("/auth/register", {
+      const response = await api.post("/auth/register", authResponseSchema, {
         username,
         email,
         password,

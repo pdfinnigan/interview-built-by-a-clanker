@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { personaSchema } from "./persona.js";
+import { centsSchema } from "../money.js";
 
 export const cartItemSchema = z.object({
   id: z.string(),
@@ -23,7 +24,9 @@ export const updateCartItemSchema = z.object({
 
 export type UpdateCartItemInput = z.infer<typeof updateCartItemSchema>;
 
-export interface Cart {
-  items: CartItem[];
-  total: number;
-}
+export const cartSchema = z.object({
+  items: z.array(cartItemSchema),
+  total: centsSchema,
+});
+
+export type Cart = z.infer<typeof cartSchema>;

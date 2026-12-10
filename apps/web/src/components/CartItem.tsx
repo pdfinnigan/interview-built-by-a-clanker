@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { CartItem as CartItemType } from "@acme/shared";
+import { formatCents } from "@acme/shared";
 
 interface CartItemProps {
   item: CartItemType;
@@ -32,7 +33,7 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
         </Link>
         <p className="text-sm text-gray-500">{item.persona.tagline}</p>
         <p className="text-sm font-medium text-gray-700 mt-1">
-          ${item.persona.price.toFixed(2)}/mo
+          {formatCents(item.persona.price)}/mo
         </p>
       </div>
 
@@ -56,7 +57,7 @@ export function CartItem({ item, onUpdateQuantity, onRemove }: CartItemProps) {
 
       <div className="text-right ml-4">
         <p className="font-semibold text-gray-900">
-          ${(item.persona.price * item.quantity).toFixed(2)}
+          {formatCents(item.persona.price * item.quantity)}
         </p>
         <button
           onClick={onRemove}

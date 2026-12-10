@@ -4,7 +4,7 @@ import { api } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { queryClient } from "~/lib/queryClient";
 import { CartItem } from "~/components/CartItem";
-import type { Cart } from "@acme/shared";
+import { cartSchema, formatCents } from "@acme/shared";
 
 export const Route = createFileRoute("/cart")({
   component: CartPage,
@@ -16,20 +16,20 @@ function CartPage() {
 
   const { data: cart, isLoading } = useQuery({
     queryKey: ["cart"],
-    queryFn: () => api.get<Cart>("/cart"),
+    queryFn: () => api.get("/cart", cartSchema),
     enabled: !!user,
   });
 
   const updateQuantity = useMutation({
     mutationFn: ({ itemId, quantity }: { itemId: string; quantity: number }) =>
-      api.put<Cart>(`/cart/${itemId}`, { quantity }),
+      api.put(`/cart/${itemId}`, cartSchema, { quantity }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
   });
 
   const removeItem = useMutation({
-    mutationFn: (itemId: string) => api.delete<Cart>(`/cart/${itemId}`),
+    mutationFn: (itemId: string) => api.delete(`/cart/${itemId}`, cartSchema),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
@@ -110,7 +110,7 @@ function CartPage() {
                     {item.persona.name} x{item.quantity}
                   </span>
                   <span className="text-gray-900">
-                    ${(item.persona.price * item.quantity).toFixed(2)}
+                    {formatCents(item.persona.price * item.quantity)}
                   </span>
                 </div>
               ))}
@@ -118,7 +118,7 @@ function CartPage() {
             <div className="border-t pt-4 flex justify-between items-center">
               <span className="text-lg font-semibold text-gray-900">Total</span>
               <span className="text-lg font-bold text-gray-900">
-                ${cart.total.toFixed(2)}
+                {formatCents(cart.total)}
               </span>
             </div>
             <button

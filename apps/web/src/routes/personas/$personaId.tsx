@@ -4,7 +4,14 @@ import { api } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { queryClient } from "~/lib/queryClient";
 import { StarRating } from "~/components/StarRating";
-import type { Persona, Cart } from "@acme/shared";
+import {
+  cartSchema,
+  favoriteChangeResponseSchema,
+  favoritesResponseSchema,
+  formatCents,
+  personaSchema,
+  type AddFavoriteInput,
+} from "@acme/shared";
 
 export const Route = createFileRoute("/personas/$personaId")({
   component: PersonaDetailPage,
@@ -16,22 +23,23 @@ function PersonaDetailPage() {
 
   const { data: persona, isLoading } = useQuery({
     queryKey: ["persona", personaId],
-    queryFn: () => api.get<Persona>(`/personas/${personaId}`),
+    queryFn: () => api.get(`/personas/${personaId}`, personaSchema),
   });
 
-  const { data: favorites = [] } = useQuery({
+  // Same key and response shape as the favorites page, so the shared cache
+  // entry is always FavoritesResponse; `select` derives the id list.
+  const { data: favoriteIds = [] } = useQuery({
     queryKey: ["favorites"],
-    queryFn: async () => {
-      const res = await api.get<{ favorites: Persona[] }>("/favorites");
-      return res.favorites.map((p) => p.id);
-    },
+    queryFn: () => api.get("/favorites", favoritesResponseSchema),
+    select: (res) => res.favorites.map((p) => p.id),
+    enabled: !!user,
   });
 
-  const isFavorited = favorites.includes(personaId);
+  const isFavorited = favoriteIds.includes(personaId);
 
   const addToCart = useMutation({
     mutationFn: () =>
-      api.post<Cart>("/cart", { personaId, quantity: 1 }),
+      api.post("/cart", cartSchema, { personaId, quantity: 1 }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
@@ -39,9 +47,11 @@ function PersonaDetailPage() {
 
   const toggleFavorite = useMutation({
     mutationFn: () =>
-      !isFavorited
-        ? api.delete(`/favorites/${personaId}`)
-        : api.post("/favorites", { personaId }),
+      isFavorited
+        ? api.delete(`/favorites/${personaId}`, favoriteChangeResponseSchema)
+        : api.post("/favorites", favoriteChangeResponseSchema, {
+            personaId,
+          } satisfies AddFavoriteInput),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["favorites"] });
     },
@@ -122,7 +132,7 @@ function PersonaDetailPage() {
 
               <div className="text-right">
                 <p className="text-3xl font-bold text-gray-900">
-                  ${persona.price.toFixed(2)}
+                  {formatCents(persona.price)}
                 </p>
                 <p className="text-sm text-gray-500">per month</p>
               </div>
@@ -169,7 +179,11 @@ function PersonaDetailPage() {
                   disabled={addToCart.isPending}
                   className="bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50"
                 >
-                  {addToCart.isPending ? "Adding..." : "Add to Cart"}
+                  {addToCart.isPending
+                    ? "Adding..."
+                    : addToCart.isSuccess
+                      ? "Added ✓ — add another"
+                      : "Add to Cart"}
                 </button>
                 <button
                   onClick={() => toggleFavorite.mutate()}
@@ -191,6 +205,12 @@ function PersonaDetailPage() {
                   </svg>
                 </button>
               </div>
+            )}
+
+            {(addToCart.error || toggleFavorite.error) && (
+              <p className="mt-3 text-sm text-red-600" role="alert">
+                {(addToCart.error ?? toggleFavorite.error)?.message}
+              </p>
             )}
 
             {!user && (

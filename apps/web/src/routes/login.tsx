@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, ApiError } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import type { AuthResponse } from "@acme/shared";
+import { authResponseSchema } from "@acme/shared";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -22,7 +22,7 @@ function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await api.post<AuthResponse>("/auth/login", {
+      const response = await api.post("/auth/login", authResponseSchema, {
         email,
         password,
       });

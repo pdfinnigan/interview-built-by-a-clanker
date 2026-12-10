@@ -4,7 +4,7 @@ import { api } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { queryClient } from "~/lib/queryClient";
 import { PersonaCard } from "~/components/PersonaCard";
-import type { Persona } from "@acme/shared";
+import { favoriteChangeResponseSchema, favoritesResponseSchema } from "@acme/shared";
 
 export const Route = createFileRoute("/favorites")({
   component: FavoritesPage,
@@ -15,13 +15,13 @@ function FavoritesPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["favorites"],
-    queryFn: () => api.get<{ favorites: Persona[] }>("/favorites"),
+    queryFn: () => api.get("/favorites", favoritesResponseSchema),
     enabled: !!user,
   });
 
   const removeFavorite = useMutation({
     mutationFn: (personaId: string) =>
-      api.delete(`/favorites/${personaId}`),
+      api.delete(`/favorites/${personaId}`, favoriteChangeResponseSchema),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["favorites"] });
     },

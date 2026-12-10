@@ -1,6 +1,8 @@
 export {
   PersonaSpecialty,
   PersonaTier,
+  specialtySchema,
+  tierSchema,
   personaSchema,
   personaFilterSchema,
   type Persona,
@@ -11,6 +13,7 @@ export {
   registerSchema,
   loginSchema,
   userSchema,
+  authResponseSchema,
   type RegisterInput,
   type LoginInput,
   type User,
@@ -21,6 +24,7 @@ export {
   cartItemSchema,
   addToCartSchema,
   updateCartItemSchema,
+  cartSchema,
   type CartItem,
   type AddToCartInput,
   type UpdateCartItemInput,
@@ -33,3 +37,14 @@ export {
   type CheckoutInput,
   type Order,
 } from "./schemas/order.js";
+
+export {
+  addFavoriteSchema,
+  favoritesResponseSchema,
+  favoriteChangeResponseSchema,
+  type AddFavoriteInput,
+  type FavoritesResponse,
+  type FavoriteChangeResponse,
+} from "./schemas/favorite.js";
+
+export { centsSchema, formatCents } from "./money.js";
